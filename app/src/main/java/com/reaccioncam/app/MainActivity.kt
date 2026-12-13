@@ -21,6 +21,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import kotlin.math.abs
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -218,6 +219,13 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
             }
         }
 
+        binding.zoomSlider.addOnChangeListener { _, value, fromUser ->
+            binding.zoomValue.text = formatZoom(value)
+            if (fromUser) {
+                service?.setZoom(value)
+            }
+        }
+
         binding.micSwitch.setOnCheckedChangeListener { _, checked ->
             if (checked && binding.internalAudioSwitch.isChecked) {
                 binding.internalAudioSwitch.isChecked = false
@@ -283,6 +291,8 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
         )
         // El tamaño lo controla el usuario desde la cámara flotante: no se
         // reinicia al abrir la app para no deshacer sus ajustes.
+        // El zoom sí se reaplica para que la cámara arranque como se dejó.
+        svc.setZoom(binding.zoomSlider.value)
     }
 
     private fun renderOverlay(visible: Boolean) {
@@ -539,5 +549,23 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
 
     override fun onError(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onZoomChanged(maxZoom: Float, current: Float) {
+        val slider = binding.zoomSlider
+        val max = maxZoom.coerceAtLeast(1f)
+        // El máximo real lo decide la cámara (y cambia al voltearla).
+        if (slider.valueTo != max && max > slider.valueFrom) {
+            slider.valueTo = max
+        }
+        val value = current.coerceIn(slider.valueFrom, slider.valueTo)
+        if (abs(slider.value - value) > 0.01f) {
+            slider.value = value
+        }
+        binding.zoomValue.text = formatZoom(value)
+    }
+
+    private fun formatZoom(value: Float): String {
+        return String.format(Locale.getDefault(), "%.1f×", value)
     }
 }

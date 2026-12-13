@@ -48,6 +48,7 @@ También se deja una copia en la raíz del proyecto como `ReaccionCam-debug.apk`
    - Con dos dedos también puedes **pellizcar** para escalar (mantiene la forma actual).
    - El control **Tamaño de la cámara** y el botón **Ocupar la parte superior** de la app hacen lo mismo desde los ajustes.
    - **Voltear cámara** cambia entre frontal y trasera.
+   - **Zoom de la cámara** (control en la app): acerca o aleja la imagen al instante; también se graba. El máximo lo decide la cámara (en este teléfono la frontal llega a 10×).
 4. Elige **Micrófono** o **Audio del sistema** (antes de grabar).
 5. Abre YouTube (o la app que quieras) y toca el **punto flotante rojo**: empieza a grabar al instante, **sin diálogos**.
 6. Mientras grabas, el botón se vuelve un punto pequeño. Tócalo para desplegar **pausa** y **detener**; también puedes usar la notificación. Mantén pulsado el punto para detener.
@@ -63,6 +64,7 @@ También se deja una copia en la raíz del proyecto como `ReaccionCam-debug.apk`
 - El **botón flotante** es otra ventana superpuesta: punto translúcido mientras graba y acciones de pausa/detener al tocarlo.
 - El audio se captura con `AudioRecord` (micrófono o `AudioPlaybackCaptureConfiguration` en Android 10+) y se codifica en AAC.
 - `MediaMuxer` empaqueta video + audio en MP4 y se inserta en MediaStore.
+- El video se graba a **864×1920, 30 fps, 5 Mbps en modo VBR** (keyframe cada 5 s), lo que deja el archivo en ~35-37 MB por minuto con el texto nítido. Antes eran 8 Mbps CBR (~60 MB/min).
 - Un **servicio en primer plano** mantiene cámara, captura y codificación mientras usas otras apps.
 - La pausa **no** libera el display virtual: solo deja de enviar cuadros y un reloj descuenta el tiempo pausado de las marcas de tiempo, así el video final no tiene saltos y no hace falta otro permiso.
 

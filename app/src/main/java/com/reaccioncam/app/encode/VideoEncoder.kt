@@ -2,6 +2,7 @@ package com.reaccioncam.app.encode
 
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.Surface
 
@@ -40,13 +41,69 @@ class VideoEncoder(
             )
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, KEYFRAME_SECONDS)
         }
-        codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+
+        // Se busca un codificador H.264 que acepte la superficie y, si puede,
+        // se activa el modo de tasa variable: en pantallas con poco movimiento
+        // gasta bastante menos que el CBR sin perder calidad visible.
+        val encoderInfo = findAvcEncoder()
+        val vbr = encoderInfo != null && supportsVbr(encoderInfo)
+        if (vbr) {
+            format.setInteger(
+                MediaFormat.KEY_BITRATE_MODE,
+                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+            )
+        }
+
+        codec = if (encoderInfo != null) {
+            MediaCodec.createByCodecName(encoderInfo.name)
+        } else {
+            MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        }
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         inputSurface = codec.createInputSurface()
         codec.start()
+        android.util.Log.d(
+            TAG,
+            "Video $width x $height @${bitrate / 1000} kbps, " +
+                "modo ${if (vbr) "VBR" else "CBR"}, keyframe ${KEYFRAME_SECONDS}s"
+        )
         thread.start()
+    }
+
+    private fun findAvcEncoder(): MediaCodecInfo? {
+        val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+        for (info in list.codecInfos) {
+            if (!info.isEncoder) continue
+            val avc = info.supportedTypes.firstOrNull {
+                it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true)
+            } ?: continue
+            val caps = try {
+                info.getCapabilitiesForType(avc)
+            } catch (_: Throwable) {
+                continue
+            }
+            if (caps.colorFormats.contains(
+                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+                )
+            ) {
+                return info
+            }
+        }
+        return null
+    }
+
+    private fun supportsVbr(info: MediaCodecInfo): Boolean {
+        return try {
+            info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                .encoderCapabilities
+                .isBitrateModeSupported(
+                    MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+                )
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun stop() {
@@ -151,5 +208,6 @@ class VideoEncoder(
     companion object {
         private const val TAG = "VideoEncoder"
         private const val EOS_TIMEOUT_NS = 5_000_000_000L
+        private const val KEYFRAME_SECONDS = 5
     }
 }

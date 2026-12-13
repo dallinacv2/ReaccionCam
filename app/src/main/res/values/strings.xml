@@ -23,6 +23,8 @@
     <string name="preset_needs_overlay">Activa primero la cámara flotante.</string>
 
     <string name="label_size">Tamaño de la cámara</string>
+    <string name="label_zoom">Zoom de la cámara</string>
+    <string name="zoom_note">Zoom digital: se aplica al instante y también se graba. El máximo depende de la cámara (la frontal suele llegar menos).</string>
     <string name="label_mic">Micrófono</string>
     <string name="label_internal_audio">Audio del sistema (Android 10+)</string>
     <string name="audio_note">Elige micrófono o audio del sistema. Algunas apps (como YouTube) pueden bloquear la captura de su audio.</string>

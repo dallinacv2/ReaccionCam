@@ -23,7 +23,7 @@ class CameraController(
     private val context: Context,
     private val lifecycleOwner: LifecycleOwner,
     private val compositor: Compositor,
-    private val onReady: (maxZoom: Float) -> Unit,
+    private val onReady: (maxZoom: Float, currentZoom: Float) -> Unit,
     private val onError: (Throwable) -> Unit
 ) {
 
@@ -136,7 +136,7 @@ class CameraController(
             camera?.cameraControl?.setZoomRatio(1f)
             camera?.cameraInfo?.zoomState?.removeObservers(lifecycleOwner)
             camera?.cameraInfo?.zoomState?.observe(lifecycleOwner) { zoomState ->
-                onReady(zoomState.maxZoomRatio)
+                onReady(zoomState.maxZoomRatio, zoomState.zoomRatio)
             }
         } catch (t: Throwable) {
             android.util.Log.e(TAG, "Fallo enlazando la cámara (frontal=$useFront)", t)

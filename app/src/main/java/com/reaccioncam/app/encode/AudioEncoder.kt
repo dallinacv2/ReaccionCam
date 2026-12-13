@@ -243,7 +243,7 @@ class AudioEncoder(
     companion object {
         private const val SAMPLE_RATE = 44_100
         private const val CHANNELS = 1
-        private const val BIT_RATE = 128_000
+        private const val BIT_RATE = 96_000
         private const val MAX_INPUT_SIZE = 16384
         private const val READ_SIZE = 4096
         private const val BYTES_PER_SECOND = SAMPLE_RATE * CHANNELS * 2

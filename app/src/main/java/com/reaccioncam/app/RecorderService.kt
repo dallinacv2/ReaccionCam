@@ -85,7 +85,13 @@ class RecorderService : LifecycleService() {
         private const val CHANNEL_ID = "floating"
         private const val NOTIFICATION_ID = 42
         private const val FPS = 30
-        private const val BITRATE = 8_000_000
+
+        /**
+         * 5 Mbps: el texto de las apps se ve nítido pero el archivo pesa un
+         * tercio menos que a 8 Mbps. Con el modo VBR de los codificadores
+         * actuales, una pantalla con poco movimiento gasta todavía menos.
+         */
+        private const val BITRATE = 5_000_000
 
         private const val DOT_DP = 42
         private const val ACTION_DP = 40
@@ -104,6 +110,9 @@ class RecorderService : LifecycleService() {
         fun onStateChanged(state: State)
         fun onOverlayChanged(visible: Boolean)
         fun onError(message: String)
+
+        /** Avisa del zoom máximo que permite la cámara activa. */
+        fun onZoomChanged(maxZoom: Float, current: Float) = Unit
     }
 
     inner class LocalBinder : Binder() {
@@ -129,6 +138,8 @@ class RecorderService : LifecycleService() {
     private var useMic = true
     private var useInternalAudio = false
     private var cameraWidthFraction = 0.32f
+    private var zoomRatio = 1f
+    private var cameraReady = false
 
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
@@ -255,6 +266,7 @@ class RecorderService : LifecycleService() {
         listeners.add(listener)
         listener.onStateChanged(state)
         listener.onOverlayChanged(overlayVisible)
+        listener.onZoomChanged(maxZoom, zoomRatio)
     }
 
     fun removeListener(listener: Listener) {
@@ -269,6 +281,44 @@ class RecorderService : LifecycleService() {
 
     fun flipCamera() {
         cameraController?.flip()
+    }
+
+    /** Zoom digital de la cámara activa (1x = sin recorte). */
+    fun setZoom(ratio: Float) {
+        val requested = if (ratio.isFinite()) {
+            ratio.coerceAtLeast(1f)
+        } else {
+            1f
+        }
+        // Antes de que la cámara esté lista no se conoce el máximo; se guarda
+        // el valor y se aplica (ya recortado) cuando arranque.
+        zoomRatio = if (cameraReady) {
+            requested.coerceAtMost(maxZoom.coerceAtLeast(1f))
+        } else {
+            requested.coerceAtMost(10f)
+        }
+        if (cameraReady) {
+            cameraController?.setZoom(zoomRatio)
+        }
+        notifyZoomChanged()
+    }
+
+    val maxZoomRatio: Float
+        get() = maxZoom
+
+    private fun notifyZoomChanged() {
+        val max = maxZoom
+        val current = zoomRatio
+        Log.d(TAG, "Zoom máximo %.2f, actual %.2f".format(max, current))
+        mainHandler.post {
+            listeners.forEach { listener ->
+                try {
+                    listener.onZoomChanged(max, current)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Fallo avisando del zoom", t)
+                }
+            }
+        }
     }
 
     fun setCameraWidthFraction(fraction: Float) {
@@ -403,6 +453,8 @@ class RecorderService : LifecycleService() {
         removeOverlays()
         cameraController?.stop()
         cameraController = null
+        cameraReady = false
+        maxZoom = 1f
         compositor?.release()
         compositor = null
     }
@@ -432,7 +484,21 @@ class RecorderService : LifecycleService() {
                 context = this,
                 lifecycleOwner = this,
                 compositor = comp,
-                onReady = { max -> maxZoom = max },
+                onReady = { max, current ->
+                    // El máximo cambia entre cámara frontal y trasera.
+                    maxZoom = if (max.isFinite() && max > 1f) max else 1f
+                    cameraReady = true
+                    val target = zoomRatio.coerceIn(1f, maxZoom)
+                    if (abs(target - zoomRatio) > 0.001f) {
+                        zoomRatio = target
+                    }
+                    // Al voltear la cámara el zoom vuelve a 1x: se reaplica el
+                    // valor elegido por el usuario.
+                    if (abs(target - current) > 0.01f) {
+                        cameraController?.setZoom(target)
+                    }
+                    notifyZoomChanged()
+                },
                 onError = { t ->
                     Log.e(TAG, "Error de cámara", t)
                     notifyError("No se pudo abrir la cámara")
