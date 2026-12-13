@@ -103,15 +103,23 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Actualizaciones automáticas (GitHub)
 
-El proyecto está en un repositorio privado: <https://github.com/dallinacv2/ReaccionCam>.
+El proyecto es público: <https://github.com/dallinacv2/ReaccionCam>.
 
-Cada `push` a `main` ejecuta GitHub Actions (`.github/workflows/android.yml`), que compila el APK y lo publica en la release **latest**:
+Cada `push` a `main` ejecuta GitHub Actions (`.github/workflows/android.yml`), que compila el APK y lo publica como release **vX.Y**. Enlace fijo de descarga:
 
 ```
 https://github.com/dallinacv2/ReaccionCam/releases/latest/download/ReaccionCam.apk
 ```
 
 Ese enlace siempre descarga la última versión y se instala encima de la anterior (la firma es fija, guardada en `signing/debug.keystore`).
+
+### Actualizar sola con Obtainium
+
+1. Instala **Obtainium** (F-Droid: <https://f-droid.org/packages/dev.imranr.obtainium/>).
+2. Añade la URL del repositorio: `https://github.com/dallinacv2/ReaccionCam`.
+3. Listo: Obtainium revisa las releases y avisa/instala cada versión nueva.
+
+Android siempre pide confirmar la instalación; no existe actualización totalmente silenciosa fuera de Play Store.
 
 Para publicar un cambio desde este equipo:
 
@@ -120,7 +128,7 @@ cd C:\Users\ACV2\ReaccionCam
 .\tools\publicar.ps1 "Descripción del cambio"
 ```
 
-El script compila, hace commit y sube. GitHub se encarga de lo demás.
+El script sube la versión en `version.properties`, compila, hace commit y sube. GitHub se encarga de lo demás.
 
 Si Gradle no encuentra el SDK, crea `local.properties` con:
 

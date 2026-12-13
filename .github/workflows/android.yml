@@ -33,6 +33,10 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/ReaccionCam.apk
+          VERSION=$(grep '^versionName=' version.properties | cut -d= -f2)
+          CODE=$(grep '^versionCode=' version.properties | cut -d= -f2)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
           echo "FECHA=$(date -u +'%Y-%m-%d %H:%M UTC')" >> "$GITHUB_ENV"
 
       - name: Guardar APK como artefacto
@@ -41,19 +45,19 @@ jobs:
           name: ReaccionCam-apk
           path: dist/ReaccionCam.apk
 
-      - name: Publicar la versión "latest"
+      - name: Publicar la versión
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: ReaccionCam (última versión)
-          body: |
-            APK generada automáticamente.
+          tag_name: v${{ env.VERSION }}
+          name: ReaccionCam v${{ env.VERSION }}
+          body: |-
+            Versión ${{ env.VERSION }} (código ${{ env.CODE }}).
 
             - Commit: ${{ github.sha }}
             - Fecha: ${{ env.FECHA }}
 
             Instalación por USB:
             `adb install -r ReaccionCam.apk`
-          prerelease: true
+          prerelease: false
           make_latest: true
           files: dist/ReaccionCam.apk

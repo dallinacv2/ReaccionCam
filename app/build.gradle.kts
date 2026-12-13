@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,12 +9,21 @@ android {
     namespace = "com.reaccioncam.app"
     compileSdk = 35
 
+    // La versión vive en version.properties y la sube tools/publicar.ps1 en
+    // cada publicación, para que Android y Obtainium detecten la actualización.
+    val versionProps = Properties().apply {
+        val file = rootProject.file("version.properties")
+        if (file.exists()) {
+            file.inputStream().use { load(it) }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.reaccioncam.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versionProps.getProperty("versionCode", "1").toInt()
+        versionName = versionProps.getProperty("versionName", "1.0")
     }
 
     // Firma fija: la misma clave en el PC y en GitHub Actions, para que las
