@@ -64,7 +64,7 @@ También se deja una copia en la raíz del proyecto como `ReaccionCam-debug.apk`
 - El audio se captura con `AudioRecord` (micrófono o `AudioPlaybackCaptureConfiguration` en Android 10+) y se codifica en AAC.
 - `MediaMuxer` empaqueta video + audio en MP4 y se inserta en MediaStore.
 - Un **servicio en primer plano** mantiene cámara, captura y codificación mientras usas otras apps.
-- La pausa libera el display virtual y un reloj descuenta el tiempo pausado de las marcas de tiempo, así el video final no tiene saltos.
+- La pausa **no** libera el display virtual: solo deja de enviar cuadros y un reloj descuenta el tiempo pausado de las marcas de tiempo, así el video final no tiene saltos y no hace falta otro permiso.
 
 ## Estructura del proyecto
 
@@ -98,6 +98,27 @@ APK resultante:
 ```
 app/build/outputs/apk/debug/app-debug.apk
 ```
+
+## Actualizaciones automáticas (GitHub)
+
+El proyecto está en un repositorio privado: <https://github.com/dallinacv2/ReaccionCam>.
+
+Cada `push` a `main` ejecuta GitHub Actions (`.github/workflows/android.yml`), que compila el APK y lo publica en la release **latest**:
+
+```
+https://github.com/dallinacv2/ReaccionCam/releases/latest/download/ReaccionCam.apk
+```
+
+Ese enlace siempre descarga la última versión y se instala encima de la anterior (la firma es fija, guardada en `signing/debug.keystore`).
+
+Para publicar un cambio desde este equipo:
+
+```powershell
+cd C:\Users\ACV2\ReaccionCam
+.\tools\publicar.ps1 "Descripción del cambio"
+```
+
+El script compila, hace commit y sube. GitHub se encarga de lo demás.
 
 Si Gradle no encuentra el SDK, crea `local.properties` con:
 
