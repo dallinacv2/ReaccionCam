@@ -1456,7 +1456,7 @@ class RecorderService : LifecycleService() {
                 encoder.inputSurface,
                 capture.first,
                 capture.second
-            ) { recClock.presentationTimeUs() }
+            ) { recClock.presentationTimeNs() }
 
             if (wantsAudio) {
                 val audioError: (Throwable) -> Unit = { t ->
@@ -1497,6 +1497,7 @@ class RecorderService : LifecycleService() {
             setState(State.RECORDING)
             updateBubble()
             updateNotification()
+            Log.d(TAG, "Grabación iniciada ${capture.first}x${capture.second}")
         } catch (t: Throwable) {
             Log.e(TAG, "No se pudo iniciar la grabación", t)
             notifyError(t.message ?: "Error al iniciar la grabación")
@@ -1520,8 +1521,10 @@ class RecorderService : LifecycleService() {
                     put(MediaStore.Video.Media.IS_PENDING, 0)
                 }
                 contentResolver.update(uri, values, null, null)
+                Log.d(TAG, "Video guardado: $uri")
             } else {
                 contentResolver.delete(uri, null, null)
+                Log.d(TAG, "Video descartado: $uri")
             }
         } catch (t: Throwable) {
             Log.e(TAG, "No se pudo finalizar el archivo", t)

@@ -67,6 +67,7 @@ class Compositor(private val callbacks: Callbacks? = null) {
     @Volatile private var encodeFromScreen = false
     @Volatile private var cornerRadiusPx = 0f
     @Volatile private var presentationTimeProvider: (() -> Long)? = null
+    private var lastPresentationTimeNs = 0L
 
     @Volatile private var running = false
     private var initError: Throwable? = null
@@ -287,6 +288,7 @@ class Compositor(private val callbacks: Callbacks? = null) {
                 outHeight = height
                 encoderSurface = WindowSurface(eglCore, surface)
                 presentationTimeProvider = ptsProvider
+                lastPresentationTimeNs = 0L
                 encodingEnabled = true
             } catch (t: Throwable) {
                 callbacks?.onError(t)
@@ -440,13 +442,22 @@ class Compositor(private val callbacks: Callbacks? = null) {
         if (encodingEnabled && !paused) {
             val target = encoderSurface
             if (target != null) {
-                val pts = presentationTimeProvider?.invoke() ?: 0L
+                // eglPresentationTimeANDROID trabaja en NANOSEGUNDOS. Si se
+                // pasan microsegundos, todos los cuadros quedan amontonados al
+                // inicio y el video se ve como una sola foto congelada.
+                val ptsNs = presentationTimeProvider?.invoke() ?: 0L
+                val safePtsNs = if (ptsNs > lastPresentationTimeNs) {
+                    ptsNs
+                } else {
+                    lastPresentationTimeNs + 1_000_000L
+                }
+                lastPresentationTimeNs = safePtsNs
                 if (encodeFromScreen) {
                     drawScreenCapture(target, outWidth, outHeight)
                 } else {
                     drawScene(target, outWidth, outHeight, letterbox = false)
                 }
-                target.setPresentationTime(pts)
+                target.setPresentationTime(safePtsNs)
                 target.swapBuffers()
             }
         }

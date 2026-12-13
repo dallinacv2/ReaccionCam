@@ -27,6 +27,8 @@ class VideoEncoder(
     @Volatile private var running = true
     private var eosSignaled = false
     private var firstPtsUs = -1L
+    private var lastWrittenPtsUs = -1L
+    private var loggedFirstSample = false
 
     private val thread = Thread({ drainLoop() }, "ReaccionCamVideo")
 
@@ -108,6 +110,26 @@ class VideoEncoder(
                                     ).coerceAtLeast(0L)
                             }
                             muxer.writeSampleData(trackIndex, buffer, info)
+                            if (!loggedFirstSample) {
+                                loggedFirstSample = true
+                                android.util.Log.d(
+                                    TAG,
+                                    "Primer cuadro de video: pts=" +
+                                        "${info.presentationTimeUs} us"
+                                )
+                            }
+                            if (lastWrittenPtsUs >= 0L) {
+                                val delta = info.presentationTimeUs - lastWrittenPtsUs
+                                if (delta in 1..999L) {
+                                    android.util.Log.w(
+                                        TAG,
+                                        "Los cuadros llegan cada $delta us: " +
+                                            "las marcas de tiempo parecen estar " +
+                                            "en microsegundos en vez de nanosegundos"
+                                    )
+                                }
+                            }
+                            lastWrittenPtsUs = info.presentationTimeUs
                         }
                         codec.releaseOutputBuffer(index, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
@@ -127,6 +149,7 @@ class VideoEncoder(
     }
 
     companion object {
+        private const val TAG = "VideoEncoder"
         private const val EOS_TIMEOUT_NS = 5_000_000_000L
     }
 }
