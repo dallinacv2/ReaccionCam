@@ -1,0 +1,57 @@
+name: Compilar y publicar APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar APK de depuración
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Preparar el APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ReaccionCam.apk
+          echo "FECHA=$(date -u +'%Y-%m-%d %H:%M UTC')" >> "$GITHUB_ENV"
+
+      - name: Guardar APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReaccionCam-apk
+          path: dist/ReaccionCam.apk
+
+      - name: Publicar la versión "latest"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: ReaccionCam (última versión)
+          body: |
+            APK generada automáticamente.
+
+            - Commit: ${{ github.sha }}
+            - Fecha: ${{ env.FECHA }}
+
+            Instalación por USB:
+            `adb install -r ReaccionCam.apk`
+          prerelease: true
+          make_latest: true
+          files: dist/ReaccionCam.apk

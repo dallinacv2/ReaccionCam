@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#FF4D67</color>
+    <color name="accent_dark">#C93A50</color>
+    <color name="background">#0E0F13</color>
+    <color name="surface">#1A1C23</color>
+    <color name="surface_high">#242733</color>
+    <color name="text_primary">#F4F5F8</color>
+    <color name="text_secondary">#A6A9B8</color>
+    <color name="recording">#FF3B30</color>
+    <color name="ic_launcher_background">#0E0F13</color>
+</resources>

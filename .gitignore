@@ -1,0 +1,16 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+build-log.txt
+lint-log.txt
+*.hprof
+.kotlin/
+
+# El APK se genera en cada compilación (local y en GitHub Actions).
+*.apk
+dist/

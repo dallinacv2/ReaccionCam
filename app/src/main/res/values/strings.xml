@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReaccionCam</string>
+    <string name="title">ReaccionCam</string>
+    <string name="subtitle">Cámara flotante + grabación de pantalla</string>
+
+    <string name="status_off">Cámara flotante desactivada</string>
+    <string name="status_on">Cámara flotante activa</string>
+    <string name="status_preparing">Preparando grabación…</string>
+    <string name="status_recording">Grabando</string>
+    <string name="status_paused">Grabación en pausa</string>
+    <string name="status_stopping">Guardando video…</string>
+    <string name="status_with_time">%1$s · %2$s</string>
+    <string name="status_hint_off">Actívala para colocar la cámara encima de cualquier app.</string>
+    <string name="status_hint_on">Toca el botón flotante para grabar. Mantén pulsado para detener.</string>
+
+    <string name="btn_enable_overlay">Activar cámara flotante</string>
+    <string name="btn_disable_overlay">Ocultar cámara flotante</string>
+    <string name="btn_flip">Voltear cámara</string>
+    <string name="btn_open_folder">Ver grabaciones</string>
+    <string name="btn_close_app">Cerrar ReaccionCam</string>
+    <string name="btn_preset_top">Ocupar la parte superior</string>
+    <string name="preset_needs_overlay">Activa primero la cámara flotante.</string>
+
+    <string name="label_size">Tamaño de la cámara</string>
+    <string name="label_mic">Micrófono</string>
+    <string name="label_internal_audio">Audio del sistema (Android 10+)</string>
+    <string name="audio_note">Elige micrófono o audio del sistema. Algunas apps (como YouTube) pueden bloquear la captura de su audio.</string>
+
+    <string name="instructions">Cómo usarlo:\n1. Pulsa "Activar cámara flotante" y acepta "Mostrar sobre otras apps" y el permiso de captura de pantalla (elige "Toda la pantalla"). Este permiso se pide UNA sola vez.\n2. Ajusta la cámara: arrástrala, usa el tirador de la esquina para cambiar ancho y alto por separado (puedes llenar la franja superior) o haz doble toque para tamaño pequeño / grande / franja superior.\n3. Abre YouTube o la app que quieras: el punto flotante rojo empieza a grabar al instante, sin más diálogos. Tócalo para pausar o reanudar y mantén pulsado para detener y guardar.\n4. Para cerrarla: mantén pulsada la burbuja sin grabar, usa la X de la burbuja o pulsa "Cerrar ReaccionCam". Si cierras la cámara, la próxima vez se pedirá de nuevo el permiso de pantalla.</string>
+    <string name="permission_needed">Necesito permiso de cámara y micrófono.</string>
+    <string name="overlay_permission_needed">Activa el permiso "Mostrar sobre otras apps" para usar la cámara flotante.</string>
+    <string name="projection_denied">No se concedió el permiso para capturar la pantalla.</string>
+    <string name="projection_stopped">El sistema detuvo la captura de pantalla. Vuelve a activar la cámara flotante.</string>
+    <string name="projection_unavailable">La captura de pantalla no está disponible en este dispositivo.</string>
+    <string name="saved_note">Los videos se guardan en Movies/ReaccionCam.</string>
+
+    <string name="notification_channel">Cámara flotante y grabación</string>
+    <string name="notification_overlay_title">Cámara flotante activa</string>
+    <string name="notification_overlay_text">Toca el botón rojo para grabar</string>
+    <string name="notification_recording">Grabando pantalla + cámara</string>
+    <string name="notification_paused">Grabación en pausa</string>
+    <string name="notification_busy">Preparando la grabación…</string>
+    <string name="notification_bubble_hint">Usa el botón flotante o esta notificación</string>
+    <string name="notification_pause">Pausar</string>
+    <string name="notification_resume">Reanudar</string>
+    <string name="notification_stop">Detener</string>
+    <string name="notification_hide">Ocultar cámara</string>
+</resources>

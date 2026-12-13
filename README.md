@@ -1,0 +1,135 @@
+# ReaccionCam
+
+App Android nativa (Kotlin) para grabar **la pantalla del teléfono con una cámara flotante** encima, pensada para reaccionar a videos (por ejemplo YouTube) mientras la cámara se ve en la esquina que tú elijas.
+
+## Qué hace
+
+- Muestra una **cámara flotante** con esquinas redondeadas sobre cualquier app (YouTube, TikTok, etc.).
+- La cámara se puede **arrastrar** y **cambiar de tamaño** con los dedos (forma vertical, como la vista de la cámara).
+- Graba la pantalla tal cual se ve: la cámara flotante queda grabada **exactamente en la posición y tamaño** en que la colocaste.
+- Un **botón flotante** para empezar; mientras grabas se vuelve un punto pequeño y semitransparente. Al tocarlo se despliegan los botones de **pausa** y **detener**.
+- **Pausar / reanudar** la grabación sin dejar huecos en el video.
+- Audio: **micrófono** o **audio del sistema** (Android 10+), nunca mezclados.
+- Guarda automáticamente en `Movies/ReaccionCam`.
+- Sigue grabando en segundo plano con una notificación para pausar o detener.
+
+## Requisitos
+
+- Android 10 o superior (API 29).
+- Cámara (frontal o trasera).
+- Permisos de cámara, micrófono y notificaciones.
+- Permiso **"Mostrar sobre otras apps"** (para la cámara y el botón flotantes).
+- Aceptar el diálogo del sistema de captura de pantalla en cada grabación.
+
+## Instalar el APK
+
+El APK de depuración ya compilado está en:
+
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+También se deja una copia en la raíz del proyecto como `ReaccionCam-debug.apk`.
+
+1. Copia el APK al teléfono (cable, Drive, etc.).
+2. Ábrelo y permite "instalar apps de orígenes desconocidos" para el explorador o la app con la que lo abras.
+3. Abre **ReaccionCam**.
+
+> Es un APK de depuración (debug). Para publicar en Play Store hay que generar un APK/AAB firmado de release.
+
+## Uso
+
+1. Abre la app y concede cámara, micrófono y notificaciones.
+2. Pulsa **Activar cámara flotante**. Acepta **"Mostrar sobre otras apps"** y el **permiso de captura de pantalla** (elige **"Toda la pantalla"**).
+   - Este permiso se pide **una sola vez**: la sesión de captura queda preparada mientras la cámara flotante esté activa.
+3. La cámara aparece flotando. Arrástrala para colocarla.
+   - **Tamaño libre**: toca la cámara y arrastra el **tirador de la esquina** (abajo a la derecha). El ancho y el alto se ajustan por separado, así puedes ocupar, por ejemplo, toda la franja superior de la pantalla.
+   - **Doble toque** en la cámara: pequeño → grande → franja superior (ancho completo) → pequeño.
+   - Con dos dedos también puedes **pellizcar** para escalar (mantiene la forma actual).
+   - El control **Tamaño de la cámara** y el botón **Ocupar la parte superior** de la app hacen lo mismo desde los ajustes.
+   - **Voltear cámara** cambia entre frontal y trasera.
+4. Elige **Micrófono** o **Audio del sistema** (antes de grabar).
+5. Abre YouTube (o la app que quieras) y toca el **punto flotante rojo**: empieza a grabar al instante, **sin diálogos**.
+6. Mientras grabas, el botón se vuelve un punto pequeño. Tócalo para desplegar **pausa** y **detener**; también puedes usar la notificación. Mantén pulsado el punto para detener.
+7. El video queda en `Movies/ReaccionCam`. El botón **Ver grabaciones** abre la última.
+8. Para cerrar todo usa la **X** de la burbuja o **Cerrar ReaccionCam**. Al cerrar la cámara flotante se libera la captura, así que la próxima vez el sistema pedirá el permiso otra vez.
+
+> La captura siempre es de **toda la pantalla**: la opción de compartir una sola app no incluye la cámara flotante, así que la app pide el modo de pantalla completa.
+
+## Cómo funciona (resumen técnico)
+
+- **MediaProjection + VirtualDisplay** capturan la pantalla directamente. La sesión se abre **una vez**, al activar la cámara flotante, y se mantiene viva: cada grabación solo crea los codificadores y dibuja esa captura en la superficie del codificador. Así el botón flotante nunca vuelve a pedir permiso.
+- La **cámara flotante** es una ventana `TYPE_APPLICATION_OVERLAY` con un `TextureView`; **CameraX** entrega la cámara a un compositor **OpenGL ES 2.0** que la dibuja con esquinas redondeadas. Al ser parte de la pantalla, el sistema la incluye en la grabación en su posición real.
+- El **botón flotante** es otra ventana superpuesta: punto translúcido mientras graba y acciones de pausa/detener al tocarlo.
+- El audio se captura con `AudioRecord` (micrófono o `AudioPlaybackCaptureConfiguration` en Android 10+) y se codifica en AAC.
+- `MediaMuxer` empaqueta video + audio en MP4 y se inserta en MediaStore.
+- Un **servicio en primer plano** mantiene cámara, captura y codificación mientras usas otras apps.
+- La pausa libera el display virtual y un reloj descuenta el tiempo pausado de las marcas de tiempo, así el video final no tiene saltos.
+
+## Estructura del proyecto
+
+```
+app/src/main/java/com/reaccioncam/app/
+├── MainActivity.kt                    Interfaz, permisos y ajustes
+├── ProjectionPermissionActivity.kt    Diálogo invisible de captura de pantalla
+├── RecorderService.kt                 Cámara flotante, botón, captura y grabación
+├── camera/CameraController.kt         CameraX, zoom y cambio de cámara
+├── gl/                                EGL, shaders y compositor OpenGL
+├── encode/                            Reloj, MediaCodec (H.264/AAC) y MediaMuxer
+└── ui/AspectRatioFrameLayout.kt       Vista con proporción fija (heredada)
+```
+
+## Compilar
+
+Con Android Studio (recomendado):
+
+1. Abre la carpeta `ReaccionCam` con Android Studio (Ladybug o superior).
+2. Usa JDK 17 (Android Studio lo incluye).
+3. `Build > Build App Bundle(s) / APK(s) > Build APK(s)`.
+
+Por línea de comandos:
+
+```bash
+./gradlew assembleDebug
+```
+
+APK resultante:
+
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+Si Gradle no encuentra el SDK, crea `local.properties` con:
+
+```
+sdk.dir=C:\\ruta\\a\\tu\\Android\\Sdk
+```
+
+En este equipo ya hay un toolchain portátil en `D:\AndroidBuild` (JDK 17 + Android SDK 35 + Gradle 8.9). Para compilar sin Android Studio:
+
+```powershell
+$env:JAVA_HOME="D:\AndroidBuild\jdk-17.0.21.1+2"
+$env:ANDROID_HOME="D:\AndroidBuild\sdk"
+$env:ANDROID_SDK_ROOT="D:\AndroidBuild\sdk"
+& "D:\AndroidBuild\gradle-8.9\bin\gradle.bat" -p C:\Users\ACV2\ReaccionCam assembleDebug
+```
+
+Para instalar en un teléfono conectado por USB (con depuración USB activada):
+
+```powershell
+& "D:\AndroidBuild\sdk\platform-tools\adb.exe" install -r C:\Users\ACV2\ReaccionCam\ReaccionCam-debug.apk
+```
+
+## Limitaciones conocidas
+
+- **Audio del sistema**: Android 10+ permite capturarlo, pero cada app puede bloquearlo. YouTube puede impedir que se capture su audio; en ese caso usa el micrófono.
+- **Contenido protegido (DRM)**: Netflix, Disney+, etc. se graban en negro por diseño del sistema.
+- **Orientación**: se fija al iniciar la grabación. Si giras el teléfono a mitad, la captura no rota.
+- **El botón flotante** también aparece en el video (es parte de la pantalla), pero es un punto pequeño y translúcido.
+- Grabar videos de YouTube puede infringir sus términos de servicio o derechos de autor. Úsalo con contenido propio o con autorización.
+
+## Notas de desarrollo
+
+- `minSdk 29`, `targetSdk 35`, Kotlin 2.0.21, AGP 8.7.3, CameraX 1.4.1.
+- El APK de debug está firmado con la clave de depuración; no sirve para publicar.
+- La app no pide root ni usa accesibilidad.
