@@ -29,21 +29,25 @@ if (-not $cambios) {
 
 Write-Host "== Subiendo la versión ==" -ForegroundColor Cyan
 $archivoVersion = Join-Path $raiz "version.properties"
-$lineas = Get-Content $archivoVersion
 $codigo = 1
-foreach ($linea in $lineas) {
-    if ($linea -match '^versionCode=(\d+)') { $codigo = [int]$Matches[1] }
+if (Test-Path $archivoVersion) {
+    foreach ($linea in Get-Content $archivoVersion) {
+        if ($linea -match '^versionCode=(\d+)') { $codigo = [int]$Matches[1] }
+    }
 }
 $nuevoCodigo = $codigo + 1
 $nuevaVersion = "1.$nuevoCodigo"
-$nuevasLineas = foreach ($linea in $lineas) {
-    if ($linea -match '^versionCode=') { "versionCode=$nuevoCodigo" }
-    elseif ($linea -match '^versionName=') { "versionName=$nuevaVersion" }
-    else { $linea }
-}
+# Se escribe una plantilla fija en ASCII para no arrastrar problemas de
+# codificación entre PowerShell y Gradle.
+$contenido = @(
+    "# Version de la app. tools/publicar.ps1 la incrementa en cada publicacion.",
+    "# No editar a mano salvo que sepas lo que haces.",
+    "versionCode=$nuevoCodigo",
+    "versionName=$nuevaVersion"
+)
 [System.IO.File]::WriteAllLines(
     $archivoVersion,
-    [string[]]$nuevasLineas,
+    [string[]]$contenido,
     (New-Object System.Text.UTF8Encoding($false))
 )
 Write-Host "Versión $nuevaVersion (código $nuevoCodigo)" -ForegroundColor Green

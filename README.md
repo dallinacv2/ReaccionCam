@@ -19,21 +19,21 @@ App Android nativa (Kotlin) para grabar **la pantalla del teléfono con una cám
 - Cámara (frontal o trasera).
 - Permisos de cámara, micrófono y notificaciones.
 - Permiso **"Mostrar sobre otras apps"** (para la cámara y el botón flotantes).
-- Aceptar el diálogo del sistema de captura de pantalla en cada grabación.
+- Aceptar el permiso de captura de pantalla **una sola vez**, al activar la cámara flotante.
 
 ## Instalar el APK
 
-El APK de depuración ya compilado está en:
+Descarga la última versión (enlace directo, siempre la más reciente):
 
 ```
-app/build/outputs/apk/debug/app-debug.apk
+https://github.com/dallinacv2/ReaccionCam/releases/latest/download/ReaccionCam.apk
 ```
 
-También se deja una copia en la raíz del proyecto como `ReaccionCam-debug.apk`.
-
-1. Copia el APK al teléfono (cable, Drive, etc.).
-2. Ábrelo y permite "instalar apps de orígenes desconocidos" para el explorador o la app con la que lo abras.
+1. Abre el enlace en el teléfono y descarga `ReaccionCam.apk`.
+2. Ábrelo y permite "instalar apps de orígenes desconocidos" para el navegador o el explorador de archivos.
 3. Abre **ReaccionCam**.
+
+También puedes compilarla tú mismo; el APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
 > Es un APK de depuración (debug). Para publicar en Play Store hay que generar un APK/AAB firmado de release.
 
@@ -162,5 +162,6 @@ Para instalar en un teléfono conectado por USB (con depuración USB activada):
 ## Notas de desarrollo
 
 - `minSdk 29`, `targetSdk 35`, Kotlin 2.0.21, AGP 8.7.3, CameraX 1.4.1.
-- El APK de debug está firmado con la clave de depuración; no sirve para publicar.
+- El APK de debug está firmado con la clave de depuración; no sirve para publicar en Play Store.
+- Esa clave está incluida en `signing/debug.keystore` (la necesita GitHub Actions) para que todas las versiones tengan la misma firma. Si distribuyes a mucha gente, conviene crear una clave propia y guardarla como secreto de GitHub.
 - La app no pide root ni usa accesibilidad.
