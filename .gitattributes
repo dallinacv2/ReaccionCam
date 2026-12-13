@@ -1,0 +1,9 @@
+* text=auto
+
+# El script de Gradle debe conservar el fin de línea LF y ser ejecutable.
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Los binarios no se tocan.
+*.jar binary
+*.keystore binary
