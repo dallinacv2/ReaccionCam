@@ -27,7 +27,16 @@
     <string name="zoom_note">Zoom digital: se aplica al instante y también se graba. El máximo depende de la cámara (la frontal suele llegar menos).</string>
     <string name="label_mic">Micrófono</string>
     <string name="label_internal_audio">Audio del sistema (Android 10+)</string>
-    <string name="audio_note">Elige micrófono o audio del sistema. Algunas apps (como YouTube) pueden bloquear la captura de su audio.</string>
+    <string name="audio_note">Micrófono: graba tu voz y el ambiente.</string>
+    <string name="audio_status_none">Sin audio: se grabará solo video.</string>
+    <string name="audio_status_mic">Micrófono: graba tu voz y el ambiente.</string>
+    <string name="audio_status_internal">Audio del sistema: graba directamente lo que reproducen las apps (Android 10+). Algunas apps pueden bloquearlo.</string>
+    <string name="audio_status_mix_headphones">Micrófono + audio del sistema (audífonos detectados): se mezclan los dos en el video.</string>
+    <string name="audio_status_mix_no_headphones">Micrófono + audio del sistema: conecta audífonos para que el micrófono no capte el altavoz (si no, se oirá eco y ruido).</string>
+    <string name="audio_notice_internal_fallback">No se pudo capturar el audio del sistema; se grabó con el micrófono.</string>
+    <string name="audio_notice_mic_failed">No se pudo usar el micrófono; se grabó solo el audio del sistema.</string>
+    <string name="audio_notice_no_audio">No se pudo iniciar el audio; el video se guarda sin sonido.</string>
+    <string name="audio_notice_headphones_short">Usa audífonos: el micrófono puede captar el altavoz.</string>
 
     <string name="instructions">Cómo usarlo:\n1. Pulsa "Activar cámara flotante" y acepta "Mostrar sobre otras apps" y el permiso de captura de pantalla (elige "Toda la pantalla"). Este permiso se pide UNA sola vez.\n2. Ajusta la cámara: arrástrala, usa el tirador de la esquina para cambiar ancho y alto por separado (puedes llenar la franja superior) o haz doble toque para tamaño pequeño / grande / franja superior.\n3. Abre YouTube o la app que quieras: el punto flotante rojo empieza a grabar al instante, sin más diálogos. Tócalo para pausar o reanudar y mantén pulsado para detener y guardar.\n4. Para cerrarla: mantén pulsada la burbuja sin grabar, usa la X de la burbuja o pulsa "Cerrar ReaccionCam". Si cierras la cámara, la próxima vez se pedirá de nuevo el permiso de pantalla.</string>
     <string name="permission_needed">Necesito permiso de cámara y micrófono.</string>
@@ -48,4 +57,21 @@
     <string name="notification_resume">Reanudar</string>
     <string name="notification_stop">Detener</string>
     <string name="notification_hide">Ocultar cámara</string>
+
+    <string name="btn_check_updates">Buscar actualización</string>
+    <string name="btn_update_now">Actualizar a %1$s</string>
+    <string name="update_status_idle">Versión %1$s</string>
+    <string name="update_checking">Buscando actualización…</string>
+    <string name="update_latest">Tienes la última versión (%1$s).</string>
+    <string name="update_found">Hay una versión nueva: %1$s</string>
+    <string name="update_dialog_title">Actualización disponible</string>
+    <string name="update_dialog_message">Nueva versión: %1$s\nInstalada: %2$s\n\nSe descargará el APK y Android pedirá confirmar la instalación.</string>
+    <string name="update_downloading">Descargando actualización… %1$d %%</string>
+    <string name="update_ready">Descarga lista. Confirma la instalación en la pantalla que apareció.</string>
+    <string name="update_download_error">No se pudo descargar la actualización.</string>
+    <string name="update_no_network">Sin conexión o no se pudo consultar GitHub.</string>
+    <string name="update_install_permission_title">Permiso necesario</string>
+    <string name="update_install_permission_message">Para actualizar, permite que ReaccionCam instale apps desconocidas. Se abre una vez y luego vuelves a pulsar Actualizar.</string>
+    <string name="btn_open_settings">Abrir ajustes</string>
+    <string name="btn_later">Ahora no</string>
 </resources>

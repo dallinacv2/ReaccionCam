@@ -2,6 +2,7 @@ package com.reaccioncam.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
@@ -9,6 +10,9 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -28,6 +32,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.reaccioncam.app.databinding.ActivityMainBinding
+import com.reaccioncam.app.update.UpdateManager
 import java.util.Locale
 
 class MainActivity : AppCompatActivity(), RecorderService.Listener {
@@ -50,6 +55,15 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
     private var lastState: RecorderService.State = RecorderService.State.IDLE
     private var pendingPreset: RecorderService.CameraPreset? = null
     private var autoOverlayTest = false
+
+    private val updateManager by lazy { UpdateManager(this) }
+    private var pendingUpdate: UpdateManager.Release? = null
+    private var autoUpdateChecked = false
+
+    private val prefs by lazy {
+        getSharedPreferences(RecorderService.PREFS_NAME, MODE_PRIVATE)
+    }
+    private var audioDeviceCallback: AudioDeviceCallback? = null
 
     private val timerRunnable = object : Runnable {
         override fun run() {
@@ -126,6 +140,9 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applyWindowInsets()
+        binding.micSwitch.isChecked = prefs.getBoolean(RecorderService.PREF_AUDIO_MIC, true)
+        binding.internalAudioSwitch.isChecked =
+            prefs.getBoolean(RecorderService.PREF_AUDIO_INTERNAL, false)
         setupControls()
         renderOverlay(false)
         renderState(RecorderService.State.IDLE)
@@ -144,6 +161,7 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
     override fun onStart() {
         super.onStart()
         bindService()
+        registerAudioDeviceCallback()
         if (!hasCameraAndAudio() && !permissionsRequested) {
             permissionsRequested = true
             requestPermissions()
@@ -152,6 +170,7 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
 
     override fun onStop() {
         super.onStop()
+        unregisterAudioDeviceCallback()
         timerHandler.removeCallbacks(timerRunnable)
         if (isBound) {
             service?.removeListener(this)
@@ -226,19 +245,33 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
             }
         }
 
-        binding.micSwitch.setOnCheckedChangeListener { _, checked ->
-            if (checked && binding.internalAudioSwitch.isChecked) {
-                binding.internalAudioSwitch.isChecked = false
+        binding.updateStatus.text = getString(
+            R.string.update_status_idle,
+            updateManager.currentVersion()
+        )
+        binding.updateButton.setOnClickListener {
+            val pending = pendingUpdate
+            if (pending != null) {
+                downloadUpdate(pending)
+            } else {
+                checkUpdates(manual = true)
             }
+        }
+        if (!autoUpdateChecked) {
+            autoUpdateChecked = true
+            binding.root.post { checkUpdates(manual = false) }
+        }
+
+        // Micrófono y audio del sistema son independientes: se puede usar
+        // cualquiera de los dos o los dos a la vez (mezclados en el video).
+        binding.micSwitch.setOnCheckedChangeListener { _, _ ->
             pushAudioOptions()
         }
 
-        binding.internalAudioSwitch.setOnCheckedChangeListener { _, checked ->
-            if (checked && binding.micSwitch.isChecked) {
-                binding.micSwitch.isChecked = false
-            }
+        binding.internalAudioSwitch.setOnCheckedChangeListener { _, _ ->
             pushAudioOptions()
         }
+        updateAudioNote()
 
         binding.openFolderButton.setOnClickListener {
             openRecordings()
@@ -278,10 +311,14 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
     }
 
     private fun pushAudioOptions() {
-        service?.setAudioOptions(
-            binding.micSwitch.isChecked,
-            binding.internalAudioSwitch.isChecked
-        )
+        val mic = binding.micSwitch.isChecked
+        val internal = binding.internalAudioSwitch.isChecked
+        prefs.edit()
+            .putBoolean(RecorderService.PREF_AUDIO_MIC, mic)
+            .putBoolean(RecorderService.PREF_AUDIO_INTERNAL, internal)
+            .apply()
+        service?.setAudioOptions(mic, internal)
+        updateAudioNote()
     }
 
     private fun applyOptionsToService(svc: RecorderService) {
@@ -293,6 +330,89 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
         // reinicia al abrir la app para no deshacer sus ajustes.
         // El zoom sí se reaplica para que la cámara arranque como se dejó.
         svc.setZoom(binding.zoomSlider.value)
+        updateAudioNote()
+    }
+
+    // ---------------------------------------------------------------------
+    // Estado del audio (texto de ayuda y detección de audífonos)
+    // ---------------------------------------------------------------------
+
+    private fun registerAudioDeviceCallback() {
+        if (audioDeviceCallback != null) return
+        val manager = getSystemService(AudioManager::class.java) ?: return
+        val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+                updateAudioNote()
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                updateAudioNote()
+            }
+        }
+        audioDeviceCallback = callback
+        try {
+            manager.registerAudioDeviceCallback(callback, timerHandler)
+        } catch (t: Throwable) {
+            Log.w("MainActivity", "No se pudo vigilar los dispositivos de audio", t)
+            audioDeviceCallback = null
+        }
+    }
+
+    private fun unregisterAudioDeviceCallback() {
+        val callback = audioDeviceCallback ?: return
+        audioDeviceCallback = null
+        try {
+            getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(callback)
+        } catch (_: Throwable) {
+            // Ignorar.
+        }
+    }
+
+    private fun hasHeadphones(): Boolean {
+        val manager = getSystemService(AudioManager::class.java) ?: return false
+        return try {
+            manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
+                when (device.type) {
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                    AudioDeviceInfo.TYPE_USB_HEADSET,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> true
+
+                    else -> Build.VERSION.SDK_INT >= 31 && (
+                        device.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                            device.type == AudioDeviceInfo.TYPE_HEARING_AID
+                        )
+                }
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun updateAudioNote() {
+        if (!::binding.isInitialized) return
+        val mic = binding.micSwitch.isChecked
+        val internal = binding.internalAudioSwitch.isChecked
+        val text = when {
+            !mic && !internal -> getString(R.string.audio_status_none)
+            mic && internal -> {
+                if (hasHeadphones()) {
+                    getString(R.string.audio_status_mix_headphones)
+                } else {
+                    getString(R.string.audio_status_mix_no_headphones)
+                }
+            }
+
+            internal -> getString(R.string.audio_status_internal)
+            else -> getString(R.string.audio_status_mic)
+        }
+        val warning = (!mic && !internal) ||
+            (mic && internal && !hasHeadphones())
+        binding.audioNote.text = text
+        binding.audioNote.setTextColor(
+            ContextCompat.getColor(this, if (warning) R.color.warning else R.color.text_secondary)
+        )
     }
 
     private fun renderOverlay(visible: Boolean) {
@@ -567,5 +687,137 @@ class MainActivity : AppCompatActivity(), RecorderService.Listener {
 
     private fun formatZoom(value: Float): String {
         return String.format(Locale.getDefault(), "%.1f×", value)
+    }
+
+    // ---------------------------------------------------------------------
+    // Actualizaciones
+    // ---------------------------------------------------------------------
+
+    private fun checkUpdates(manual: Boolean) {
+        if (manual) {
+            binding.updateButton.isEnabled = false
+            binding.updateStatus.text = getString(R.string.update_checking)
+        }
+        updateManager.check { result ->
+            runOnUiThread {
+                binding.updateButton.isEnabled = true
+                result.onSuccess { release ->
+                    if (release == null) {
+                        Log.d(
+                            "Updater",
+                            "Al día: versión instalada ${updateManager.currentVersion()}"
+                        )
+                        pendingUpdate = null
+                        binding.updateButton.text = getString(R.string.btn_check_updates)
+                        binding.updateStatus.text = getString(
+                            R.string.update_latest,
+                            updateManager.currentVersion()
+                        )
+                        if (manual) {
+                            Toast.makeText(
+                                this,
+                                getString(
+                                    R.string.update_latest,
+                                    updateManager.currentVersion()
+                                ),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } else {
+                        Log.d("Updater", "Versión nueva disponible: ${release.version}")
+                        pendingUpdate = release
+                        val version = "v" + release.version
+                        binding.updateButton.text =
+                            getString(R.string.btn_update_now, version)
+                        binding.updateStatus.text =
+                            getString(R.string.update_found, version)
+                        if (manual) showUpdateDialog(release)
+                    }
+                }.onFailure {
+                    binding.updateStatus.text = getString(
+                        R.string.update_status_idle,
+                        updateManager.currentVersion()
+                    )
+                    if (manual) {
+                        Toast.makeText(
+                            this,
+                            R.string.update_no_network,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showUpdateDialog(release: UpdateManager.Release) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.update_dialog_title)
+            .setMessage(
+                getString(
+                    R.string.update_dialog_message,
+                    "v" + release.version,
+                    updateManager.currentVersion()
+                )
+            )
+            .setPositiveButton(getString(R.string.btn_update_now, "v" + release.version)) { _, _ ->
+                downloadUpdate(release)
+            }
+            .setNegativeButton(R.string.btn_later, null)
+            .show()
+    }
+
+    private fun downloadUpdate(release: UpdateManager.Release) {
+        if (!updateManager.canInstallPackages()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.update_install_permission_title)
+                .setMessage(R.string.update_install_permission_message)
+                .setPositiveButton(R.string.btn_open_settings) { _, _ ->
+                    updateManager.openInstallPermissionSettings()
+                }
+                .setNegativeButton(R.string.btn_later, null)
+                .show()
+            return
+        }
+        binding.updateButton.isEnabled = false
+        binding.updateStatus.text = getString(R.string.update_downloading, 0)
+        updateManager.download(
+            release,
+            onProgress = { percent ->
+                runOnUiThread {
+                    binding.updateStatus.text =
+                        getString(R.string.update_downloading, percent)
+                }
+            },
+            onResult = { result ->
+                runOnUiThread {
+                    binding.updateButton.isEnabled = true
+                    result.onSuccess { file ->
+                        binding.updateStatus.text = getString(R.string.update_ready)
+                        try {
+                            updateManager.install(file)
+                        } catch (t: Throwable) {
+                            Log.e("MainActivity", "No se pudo abrir el instalador", t)
+                            binding.updateStatus.text =
+                                getString(R.string.update_download_error)
+                            Toast.makeText(
+                                this,
+                                R.string.update_download_error,
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }.onFailure { error ->
+                        Log.e("MainActivity", "Fallo descargando la actualización", error)
+                        binding.updateStatus.text =
+                            getString(R.string.update_download_error)
+                        Toast.makeText(
+                            this,
+                            R.string.update_download_error,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        )
     }
 }

@@ -179,6 +179,7 @@
             android:textColor="@color/text_primary" />
 
         <TextView
+            android:id="@+id/audioNote"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -203,11 +204,29 @@
             android:text="@string/btn_open_folder" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/updateButton"
+            style="@style/Widget.ReaccionCam.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="18dp"
+            android:text="@string/btn_check_updates" />
+
+        <TextView
+            android:id="@+id/updateStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="@string/update_status_idle"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/closeAppButton"
             style="@style/Widget.ReaccionCam.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="18dp"
             android:text="@string/btn_close_app"
             app:strokeColor="@color/accent" />
 

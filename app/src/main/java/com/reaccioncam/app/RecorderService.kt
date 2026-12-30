@@ -16,6 +16,8 @@ import android.graphics.SurfaceTexture
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -47,6 +49,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import com.reaccioncam.app.camera.CameraController
 import com.reaccioncam.app.encode.AudioEncoder
+import com.reaccioncam.app.encode.AudioNotice
 import com.reaccioncam.app.encode.Muxer
 import com.reaccioncam.app.encode.RecordingClock
 import com.reaccioncam.app.encode.VideoEncoder
@@ -81,6 +84,11 @@ class RecorderService : LifecycleService() {
 
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
+
+        /** Preferencias compartidas con la interfaz (audio elegido, etc.). */
+        const val PREFS_NAME = "reaccioncam"
+        const val PREF_AUDIO_MIC = "audio_mic"
+        const val PREF_AUDIO_INTERNAL = "audio_internal"
 
         private const val CHANNEL_ID = "floating"
         private const val NOTIFICATION_ID = 42
@@ -150,6 +158,8 @@ class RecorderService : LifecycleService() {
     private var videoEncoder: VideoEncoder? = null
     private var audioEncoder: AudioEncoder? = null
     private var clock: RecordingClock? = null
+    /** Aviso de audio de la grabación en curso, visible en la notificación. */
+    private var recordingNotice: String? = null
     private var encoderOutputSize: Pair<Int, Int>? = null
     private var outputUri: Uri? = null
     private var outputPfd: ParcelFileDescriptor? = null
@@ -187,6 +197,10 @@ class RecorderService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        // Recupera el audio elegido si el servicio se vuelve a crear.
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        useMic = prefs.getBoolean(PREF_AUDIO_MIC, true)
+        useInternalAudio = prefs.getBoolean(PREF_AUDIO_INTERNAL, false)
     }
 
     override fun onBind(intent: Intent): IBinder {
@@ -207,7 +221,7 @@ class RecorderService : LifecycleService() {
             // Pide el permiso de captura UNA vez (al activar la cámara) y deja
             // la sesión abierta para que el botón flotante solo grabe.
             ACTION_PREPARE_PROJECTION -> {
-                startForegroundNow(projection = true, mic = useMic)
+                startForegroundNow(projection = true, mic = wantsAudio())
                 if (!foregroundStarted) return START_NOT_STICKY
                 val data = getProjectionData(intent)
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
@@ -222,7 +236,7 @@ class RecorderService : LifecycleService() {
             }
 
             ACTION_START_RECORDING -> {
-                startForegroundNow(projection = true, mic = useMic)
+                startForegroundNow(projection = true, mic = wantsAudio())
                 if (!foregroundStarted) return START_NOT_STICKY
                 // Si la sesión ya está preparada, se graba de inmediato; si no,
                 // se usa el permiso que acompañe a esta orden.
@@ -382,9 +396,18 @@ class RecorderService : LifecycleService() {
         }
     }
 
+    /** Micrófono, audio del sistema o los dos a la vez. */
+    private fun wantsAudio(): Boolean = useMic || useInternalAudio
+
     fun setAudioOptions(mic: Boolean, internal: Boolean) {
+        val changed = useMic != mic || useInternalAudio != internal
         useMic = mic
         useInternalAudio = internal
+        // El tipo de servicio en primer plano debe incluir micrófono cuando se
+        // va a usar AudioRecord (también para la captura del audio interno).
+        if (changed && foregroundStarted) {
+            startForegroundNow(projection = projectionActive, mic = wantsAudio())
+        }
     }
 
     fun togglePause() {
@@ -1446,6 +1469,7 @@ class RecorderService : LifecycleService() {
             }
 
             clock = null
+            recordingNotice = null
         } finally {
             tearingDown = false
             setState(State.IDLE)
@@ -1483,6 +1507,7 @@ class RecorderService : LifecycleService() {
 
         setState(State.PREPARING)
         updateBubble()
+        recordingNotice = null
 
         try {
             encoderOutputSize = capture
@@ -1493,7 +1518,7 @@ class RecorderService : LifecycleService() {
                 ?: throw IllegalStateException("No se pudo abrir el archivo de salida")
             outputPfd = pfd
 
-            val wantsAudio = useMic || useInternalAudio
+            val wantsAudio = wantsAudio()
             val mux = Muxer(pfd.fileDescriptor, wantsAudio)
             muxer = mux
 
@@ -1524,37 +1549,43 @@ class RecorderService : LifecycleService() {
                 capture.second
             ) { recClock.presentationTimeNs() }
 
-            if (wantsAudio) {
+            if (wantsAudio()) {
                 val audioError: (Throwable) -> Unit = { t ->
                     Log.e(TAG, "Error de audio, se continúa sin audio", t)
+                    recordingNotice = getString(R.string.audio_notice_no_audio)
                     mux.skipAudio()
+                    updateNotification()
                 }
                 try {
-                    audioEncoder = AudioEncoder(
+                    val encoder = AudioEncoder(
                         mediaProjection = projection,
-                        useInternalAudio = useInternalAudio,
+                        captureMic = useMic,
+                        captureInternal = useInternalAudio,
                         muxer = mux,
                         clock = recClock,
-                        onError = audioError
-                    )
-                } catch (t: Throwable) {
-                    Log.e(TAG, "Audio solicitado no disponible", t)
-                    if (useInternalAudio) {
-                        try {
-                            audioEncoder = AudioEncoder(
-                                mediaProjection = projection,
-                                useInternalAudio = false,
-                                muxer = mux,
-                                clock = recClock,
-                                onError = audioError
-                            )
-                        } catch (t2: Throwable) {
-                            Log.e(TAG, "Micrófono no disponible, se graba sin audio", t2)
-                            mux.skipAudio()
+                        onError = audioError,
+                        onNotice = { notice ->
+                            Log.w(TAG, "Aviso de audio: $notice")
+                            recordingNotice = when (notice) {
+                                AudioNotice.INTERNAL_FAILED_USING_MIC ->
+                                    getString(R.string.audio_notice_internal_fallback)
+
+                                AudioNotice.MIC_FAILED_USING_INTERNAL ->
+                                    getString(R.string.audio_notice_mic_failed)
+
+                                AudioNotice.NO_AUDIO ->
+                                    getString(R.string.audio_notice_no_audio)
+                            }
                         }
-                    } else {
-                        mux.skipAudio()
+                    )
+                    audioEncoder = encoder
+                    if (useMic && useInternalAudio && !hasHeadphones()) {
+                        recordingNotice = getString(R.string.audio_notice_headphones_short)
                     }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "No se pudo iniciar el audio, se graba sin sonido", t)
+                    recordingNotice = getString(R.string.audio_notice_no_audio)
+                    mux.skipAudio()
                 }
             } else {
                 mux.skipAudio()
@@ -1650,7 +1681,7 @@ class RecorderService : LifecycleService() {
         if (mic && Build.VERSION.SDK_INT >= 30) {
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
-        if (foregroundStarted && types == foregroundTypes && !projection) return
+        if (foregroundStarted && types == foregroundTypes) return
         try {
             ServiceCompat.startForeground(
                 this,
@@ -1701,16 +1732,19 @@ class RecorderService : LifecycleService() {
             .setContentIntent(openIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
+        val recordingText = recordingNotice ?: getString(R.string.notification_bubble_hint)
         when (state) {
             State.RECORDING -> builder
                 .setContentTitle(getString(R.string.notification_recording))
-                .setContentText(getString(R.string.notification_bubble_hint))
+                .setContentText(recordingText)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(recordingText))
                 .addAction(0, getString(R.string.notification_pause), toggleIntent)
                 .addAction(0, getString(R.string.notification_stop), stopIntent)
 
             State.PAUSED -> builder
                 .setContentTitle(getString(R.string.notification_paused))
-                .setContentText(getString(R.string.notification_bubble_hint))
+                .setContentText(recordingText)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(recordingText))
                 .addAction(0, getString(R.string.notification_resume), toggleIntent)
                 .addAction(0, getString(R.string.notification_stop), stopIntent)
 
@@ -1768,6 +1802,29 @@ class RecorderService : LifecycleService() {
     private fun hasPermission(permission: String): Boolean {
         return ContextCompat.checkSelfPermission(this, permission) ==
             PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Audífonos (con cable, USB o inalámbricos) conectados ahora mismo. */
+    private fun hasHeadphones(): Boolean {
+        return try {
+            val manager = getSystemService(AudioManager::class.java) ?: return false
+            manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
+                when (device.type) {
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                    AudioDeviceInfo.TYPE_USB_HEADSET,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> true
+
+                    else -> Build.VERSION.SDK_INT >= 31 && (
+                        device.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                            device.type == AudioDeviceInfo.TYPE_HEARING_AID
+                        )
+                }
+            }
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun getProjectionData(intent: Intent): Intent? {

@@ -7,6 +7,7 @@
     <color name="surface_high">#242733</color>
     <color name="text_primary">#F4F5F8</color>
     <color name="text_secondary">#A6A9B8</color>
+    <color name="warning">#FFB74D</color>
     <color name="recording">#FF3B30</color>
     <color name="ic_launcher_background">#0E0F13</color>
 </resources>

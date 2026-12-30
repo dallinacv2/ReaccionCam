@@ -9,7 +9,8 @@ App Android nativa (Kotlin) para grabar **la pantalla del teléfono con una cám
 - Graba la pantalla tal cual se ve: la cámara flotante queda grabada **exactamente en la posición y tamaño** en que la colocaste.
 - Un **botón flotante** para empezar; mientras grabas se vuelve un punto pequeño y semitransparente. Al tocarlo se despliegan los botones de **pausa** y **detener**.
 - **Pausar / reanudar** la grabación sin dejar huecos en el video.
-- Audio: **micrófono** o **audio del sistema** (Android 10+), nunca mezclados.
+- Audio: **micrófono**, **audio del sistema** (Android 10+) o **los dos mezclados** a la vez (ideal con audífonos).
+- **Actualizador propio**: la app comprueba si hay versión nueva en GitHub, la descarga y abre el instalador.
 - Guarda automáticamente en `Movies/ReaccionCam`.
 - Sigue grabando en segundo plano con una notificación para pausar o detener.
 
@@ -49,7 +50,10 @@ También puedes compilarla tú mismo; el APK queda en `app/build/outputs/apk/deb
    - El control **Tamaño de la cámara** y el botón **Ocupar la parte superior** de la app hacen lo mismo desde los ajustes.
    - **Voltear cámara** cambia entre frontal y trasera.
    - **Zoom de la cámara** (control en la app): acerca o aleja la imagen al instante; también se graba. El máximo lo decide la cámara (en este teléfono la frontal llega a 10×).
-4. Elige **Micrófono** o **Audio del sistema** (antes de grabar).
+4. Elige el audio antes de grabar (los interruptores son independientes):
+   - **Micrófono**: tu voz y el ambiente.
+   - **Audio del sistema**: lo que reproducen las apps (48 kHz estéreo).
+   - **Los dos a la vez**: se mezclan en el video. Para que el micrófono no capte el altavoz, conecta **audífonos**; la app te avisa si activas la mezcla sin ellos y te indica en la notificación cuando la captura del sistema falla.
 5. Abre YouTube (o la app que quieras) y toca el **punto flotante rojo**: empieza a grabar al instante, **sin diálogos**.
 6. Mientras grabas, el botón se vuelve un punto pequeño. Tócalo para desplegar **pausa** y **detener**; también puedes usar la notificación. Mantén pulsado el punto para detener.
 7. El video queda en `Movies/ReaccionCam`. El botón **Ver grabaciones** abre la última.
@@ -62,7 +66,7 @@ También puedes compilarla tú mismo; el APK queda en `app/build/outputs/apk/deb
 - **MediaProjection + VirtualDisplay** capturan la pantalla directamente. La sesión se abre **una vez**, al activar la cámara flotante, y se mantiene viva: cada grabación solo crea los codificadores y dibuja esa captura en la superficie del codificador. Así el botón flotante nunca vuelve a pedir permiso.
 - La **cámara flotante** es una ventana `TYPE_APPLICATION_OVERLAY` con un `TextureView`; **CameraX** entrega la cámara a un compositor **OpenGL ES 2.0** que la dibuja con esquinas redondeadas. Al ser parte de la pantalla, el sistema la incluye en la grabación en su posición real.
 - El **botón flotante** es otra ventana superpuesta: punto translúcido mientras graba y acciones de pausa/detener al tocarlo.
-- El audio se captura con `AudioRecord` (micrófono o `AudioPlaybackCaptureConfiguration` en Android 10+) y se codifica en AAC.
+- El audio se captura con `AudioRecord`: micrófono (`VOICE_RECOGNITION`, 48 kHz mono, 128 kbps), `AudioPlaybackCaptureConfiguration` para el audio del sistema (48 kHz estéreo, 160 kbps) o ambos mezclados muestra a muestra. Nunca se cambia al micrófono sin avisar. Se codifica en AAC y las marcas de tiempo salen del número de muestras.
 - `MediaMuxer` empaqueta video + audio en MP4 y se inserta en MediaStore.
 - El video se graba a **864×1920, 30 fps, 5 Mbps en modo VBR** (keyframe cada 5 s), lo que deja el archivo en ~35-37 MB por minuto con el texto nítido. Antes eran 8 Mbps CBR (~60 MB/min).
 - Un **servicio en primer plano** mantiene cámara, captura y codificación mientras usas otras apps.
@@ -113,7 +117,15 @@ https://github.com/dallinacv2/ReaccionCam/releases/latest/download/ReaccionCam.a
 
 Ese enlace siempre descarga la última versión y se instala encima de la anterior (la firma es fija, guardada en `signing/debug.keystore`).
 
-### Actualizar sola con Obtainium
+### Actualizador propio (sin Obtainium)
+
+La app incluye un botón **Buscar actualización** (y comprueba sola al abrirse):
+
+1. Consulta la última release en la API de GitHub y compara la versión.
+2. Si hay una nueva, muestra **Actualizar a vX.Y**, descarga el APK y verifica su SHA-256.
+3. La primera vez Android pide permitir "instalar apps desconocidas" para ReaccionCam; después solo hay que confirmar **Instalar**.
+
+### Actualizar con Obtainium (opcional)
 
 1. Instala **Obtainium** (F-Droid: <https://f-droid.org/packages/dev.imranr.obtainium/>).
 2. Añade la URL del repositorio: `https://github.com/dallinacv2/ReaccionCam`.
